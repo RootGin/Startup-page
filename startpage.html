@@ -1,0 +1,790 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>~</title>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+
+  :root {
+    --nord0:  #2E3440;
+    --nord1:  #3B4252;
+    --nord2:  #434C5E;
+    --nord3:  #4C566A;
+    --nord4:  #D8DEE9;
+    --nord6:  #ECEFF4;
+    --nord8:  #88C0D0;
+    --nord9:  #81A1C1;
+    --nord11: #BF616A;
+    --nord13: #EBCB8B;
+    --nord14: #A3BE8C;
+    --nord15: #B48EAD;
+    --font: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--nord0);
+    color: var(--nord4);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Title bar ── */
+  .titlebar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    background: var(--nord1);
+    border-bottom: 1px solid var(--nord2);
+    user-select: none;
+    z-index: 100;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot:nth-child(1) { background: var(--nord11); }
+  .dot:nth-child(2) { background: var(--nord13); }
+  .dot:nth-child(3) { background: var(--nord14); }
+  .titlebar-title {
+    flex: 1; text-align: center;
+    font-size: 12px; color: var(--nord3); letter-spacing: 0.08em;
+  }
+
+  /* ── Scroll container ── */
+  .scroll {
+    position: fixed;
+    top: 37px; left: 0; right: 0; bottom: 0;
+    overflow-y: auto;
+    padding: 14px 28px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--nord2) transparent;
+    display: flex;
+    flex-direction: column;
+  }
+  .scroll::-webkit-scrollbar { width: 4px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--nord2); border-radius: 2px; }
+
+  /* ── History lines ── */
+  @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+
+  .line {
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    animation: appear 80ms ease forwards;
+  }
+  .line.dim   { color: var(--nord3); }
+  .line.ok    { color: var(--nord14); }
+  .line.info  { color: var(--nord8); }
+  .line.muted { color: var(--nord2); }
+  .line.sub   { color: var(--nord3); padding-left: 14px; font-size: 12px; }
+
+  /* a past command row */
+  .exec-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0;
+    animation: appear 80ms ease forwards;
+  }
+  .p-u { color: var(--nord14); }
+  .p-h { color: var(--nord8); }
+  .p-p { color: var(--nord9); }
+  .p-x { color: var(--nord15); margin: 0 6px 0 2px; }
+  .p-n { color: var(--nord4); }
+  .p-c { color: var(--nord6); }
+
+  /* ── Live input row ── */
+  .input-row {
+    display: flex;
+    align-items: center;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+  .prompt-static { white-space: nowrap; flex-shrink: 0; }
+  .input-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+
+  #ghost-measure {
+    position: absolute;
+    visibility: hidden;
+    white-space: pre;
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1;
+    letter-spacing: 0;
+    pointer-events: none;
+  }
+
+  #ghost {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1;
+    color: var(--nord3);
+    pointer-events: none;
+    white-space: pre;
+    letter-spacing: 0;
+  }
+
+  #cmd {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--nord6);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    caret-color: var(--nord8);
+    letter-spacing: 0;
+  }
+
+  /* ══ TAB panel ══ */
+  #tab-panel {
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height 180ms ease, opacity 180ms ease;
+    flex-shrink: 0;
+    margin-top: 8px;
+    padding: 0 4px;
+  }
+  #tab-panel.open {
+    max-height: 900px;
+    opacity: 1;
+  }
+
+  .tab-group { margin-bottom: 4px; }
+  .tab-group-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--nord9);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 6px 0 3px;
+    border-bottom: 1px solid var(--nord3);
+    margin-bottom: 2px;
+  }
+
+  .tab-row {
+    display: flex;
+    align-items: baseline;
+    font-size: 13px;
+    padding: 4px 8px;
+    margin: 1px 0;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 120ms;
+  }
+  /* keyboard-focused row inside the tab panel */
+  .tab-row.active {
+    background: rgba(136, 192, 208, 0.18);
+    outline: 1px solid rgba(136, 192, 208, 0.4);
+  }
+  .tab-row:hover {
+    background: rgba(136, 192, 208, 0.1);
+  }
+
+  .tab-key  { color: var(--nord8);  min-width: 130px; flex-shrink: 0; font-weight: 700; }
+  .tab-sep  { color: var(--nord9);  margin: 0 10px; }
+  .tab-name { color: var(--nord6);  font-weight: 500; min-width: 120px; flex-shrink: 0; margin-right: 12px; }
+  .tab-url  { color: var(--nord4);  font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Chip row ── */
+  #chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 6px;
+    flex-shrink: 0;
+    min-height: 0;
+  }
+  .chip {
+    font-size: 11px;
+    color: var(--nord3);
+    opacity: 0.45;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 100ms;
+  }
+  .chip.best { color: var(--nord8); opacity: 0.85; }
+  .chip:hover { opacity: 1; color: var(--nord6); }
+  .chip .cm { color: var(--nord13); }
+
+  /* ── Hint ── */
+  #hint {
+    font-size: 11px;
+    color: var(--nord3);
+    opacity: 0.3;
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+  #hint b { color: var(--nord9); font-weight: 400; }
+</style>
+
+<div class="titlebar">
+  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+  <div class="titlebar-title">user@startpage — bash</div>
+  <div style="width:36px"></div>
+</div>
+
+<div class="scroll" id="scroll">
+  <div id="lines"></div>
+
+  <div class="input-row">
+    <div class="prompt-static">
+      <span class="p-u">user</span><span class="p-n">@</span><span class="p-h">startpage</span><span class="p-n">:</span><span class="p-p">~</span><span class="p-x">❯</span>
+    </div>
+    <div class="input-wrap">
+      <span id="ghost"></span>
+      <span id="ghost-measure"></span>
+      <input id="cmd" type="text" autocomplete="off" spellcheck="false" autofocus />
+    </div>
+  </div>
+
+  <div id="tab-panel"></div>
+  <div id="chip-row"></div>
+
+  <div id="hint">
+    <b>TAB</b> list &nbsp;·&nbsp; <b>TAB TAB</b> fill &nbsp;·&nbsp;
+    <b>↑↓</b> history/nav &nbsp;·&nbsp; <b>→</b> accept &nbsp;·&nbsp;
+    <b>ENTER</b> open &nbsp;·&nbsp; <b>Ctrl+L</b> clear &nbsp;·&nbsp; <b>ESC</b> reset
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  defaultSearch: 'https://duckduckgo.com/?q={}',
+  newTab: true,
+  chipLimit: 8,
+  tabDoubleTapMs: 600,
+};
+
+const COMMANDS = new Map([
+  ['a',           { name: 'AI (Claude)',  url: 'https://claude.ai/new',                         suggestions: ['a/chatgpt','a/gemini','a/grok','a/lumo'] }],
+  ['a/chatgpt',   { name: 'ChatGPT',     url: 'https://chatgpt.com' }],
+  ['a/gemini',    { name: 'Gemini',      url: 'https://gemini.google.com' }],
+  ['a/grok',      { name: 'Grok',        url: 'https://grok.com' }],
+  ['a/lumo',      { name: 'Lumo',        url: 'https://lumo.proton.me/u/0' }],
+  ['c',           { name: 'Cloudflare',  url: 'https://dash.cloudflare.com' }],
+  ['d',           { name: 'Discord',     url: 'https://discord.com/channels/@me' }],
+  ['e',           { name: 'PostHog',     url: 'https://us.posthog.com' }],
+  ['f',           { name: 'Figma',       url: 'https://www.figma.com' }],
+  ['g',           { name: 'GitHub',      url: 'https://github.com',                             searchTemplate: '/search?q={}', suggestions: ['g/copilot','g/trending'] }],
+  ['g/copilot',   { name: 'Copilot',     url: 'https://github.com/copilot' }],
+  ['g/trending',  { name: 'Trending',    url: 'https://github.com/trending' }],
+  ['h',           { name: 'Hetzner',     url: 'https://console.hetzner.cloud/projects' }],
+  ['i',           { name: 'InstantDB',   url: 'https://instantdb.com/dash' }],
+  ['l',           { name: 'LinkedIn',    url: 'https://www.linkedin.com/feed/' }],
+  ['m',           { name: 'Modal',       url: 'https://modal.com/apps' }],
+  ['n',           { name: 'Pinecone',    url: 'https://app.pinecone.io' }],
+  ['o',           { name: 'OpenRouter',  url: 'https://openrouter.ai/models' }],
+  ['p',           { name: 'Proton Mail', url: 'https://mail.proton.me/u/0/inbox',               suggestions: ['p/drive','p/pass'] }],
+  ['p/drive',     { name: 'Proton Drive',url: 'https://drive.proton.me/u/0' }],
+  ['p/pass',      { name: 'Proton Pass', url: 'https://pass.proton.me/u/0' }],
+  ['q',           { name: 'QBO',         url: 'https://qbo.intuit.com' }],
+  ['r',           { name: 'Reddit',      url: 'https://www.reddit.com' }],
+  ['s',           { name: 'Supabase',    url: 'https://supabase.com/dashboard/organizations' }],
+  ['t',           { name: 'TickTick',    url: 'https://ticktick.com/webapp/#q/today/tasks' }],
+  ['u',           { name: 'Duolingo',    url: 'https://www.duolingo.com/learn' }],
+  ['v',           { name: 'Vercel',      url: 'https://vercel.com/dashboard' }],
+  ['x',           { name: 'xvyz',        url: 'https://x.com/home',                             suggestions: ['x/dev','x/n8n','x/nginx','x/wg'] }],
+  ['x/bazarr',    { name: 'Bazarr',      url: 'https://bazarr.xvyz.co' }],
+  ['x/dev',       { name: 'Dev',         url: 'https://dev.xvyz.co' }],
+  ['x/jellyfin',  { name: 'Jellyfin',    url: 'https://jellyfin.xvyz.co' }],
+  ['x/n8n',       { name: 'n8n',         url: 'https://n8n.xvyz.co/home/workflows' }],
+  ['x/nginx',     { name: 'NGINX',       url: 'https://nginx.xvyz.co' }],
+  ['x/nzbget',    { name: 'NZBGet',      url: 'https://nzbget.xvyz.co' }],
+  ['x/profilarr', { name: 'Profilarr',   url: 'https://profilarr.xvyz.co' }],
+  ['x/prowlarr',  { name: 'Prowlarr',    url: 'https://prowlarr.xvyz.co' }],
+  ['x/radarr',    { name: 'Radarr',      url: 'https://radarr.xvyz.co' }],
+  ['x/seerr',     { name: 'Seerr',       url: 'https://seerr.xvyz.co' }],
+  ['x/sonarr',    { name: 'Sonarr',      url: 'https://sonarr.xvyz.co' }],
+  ['x/tracearr',  { name: 'Tracearr',    url: 'https://tracearr.xvyz.co' }],
+  ['x/wg',        { name: 'WireGuard',   url: 'https://wg.xvyz.co' }],
+  ['y',           { name: 'YouTube',     url: 'https://www.youtube.com/feed/subscriptions',     searchTemplate: '/results?search_query={}' }],
+  // localhost shortcut: "0" → :3000, "0:PORT" → that port
+  ['0',           { name: 'localhost',   url: 'http://localhost:3000' }],
+]);
+
+// ── DOM ──
+const scroll   = document.getElementById('scroll');
+const linesEl  = document.getElementById('lines');
+const cmdEl    = document.getElementById('cmd');
+const ghostEl       = document.getElementById('ghost');
+const _ghostMeasure = document.getElementById('ghost-measure');
+const tabPanel = document.getElementById('tab-panel');
+const chipRow  = document.getElementById('chip-row');
+
+const bot = () => scroll.scrollTop = scroll.scrollHeight;
+
+// ════════════════════════════════════════════════
+//  COMMAND HISTORY  (↑ / ↓)
+// ════════════════════════════════════════════════
+const history = [];   // executed commands, oldest → newest
+let histIdx   = -1;   // -1 = not browsing; 0 = oldest
+let histDraft = '';   // saves whatever the user typed before browsing
+
+function historyPush(cmd) {
+  const prev = history.indexOf(cmd);
+  if (prev !== -1) history.splice(prev, 1);
+  history.push(cmd);
+  histIdx = -1;
+}
+
+function historyUp() {
+  if (!history.length) return;
+  if (histIdx === -1) {
+    histDraft = cmdEl.value;  // save current draft
+    histIdx = history.length - 1;
+  } else if (histIdx > 0) {
+    histIdx--;
+  }
+  setInput(history[histIdx]);
+}
+
+function historyDown() {
+  if (histIdx === -1) return;
+  if (histIdx < history.length - 1) {
+    histIdx++;
+    setInput(history[histIdx]);
+  } else {
+    histIdx = -1;
+    setInput(histDraft);
+  }
+}
+
+// ════════════════════════════════════════════════
+//  TAB-PANEL KEYBOARD NAV
+// ════════════════════════════════════════════════
+let tabOpen    = false;
+let tabRows    = [];
+let tabFocusIdx = -1;  // -1 = input focused, ≥0 = row focused
+
+function tabNavUp() {
+  if (!tabOpen || !tabRows.length) return;
+  tabFocusIdx = tabFocusIdx <= 0 ? tabRows.length - 1 : tabFocusIdx - 1;
+  applyTabFocus();
+}
+
+function tabNavDown() {
+  if (!tabOpen || !tabRows.length) return;
+  tabFocusIdx = tabFocusIdx >= tabRows.length - 1 ? 0 : tabFocusIdx + 1;
+  applyTabFocus();
+}
+
+function applyTabFocus() {
+  tabRows.forEach((r, i) => r.classList.toggle('active', i === tabFocusIdx));
+  if (tabFocusIdx >= 0) {
+    tabRows[tabFocusIdx].scrollIntoView({ block: 'nearest' });
+    const key = tabRows[tabFocusIdx].dataset.key;
+    ghostEl.textContent = '';
+    cmdEl.value = key;
+    renderChips(key);
+  }
+}
+
+function tabAcceptFocused() {
+  if (tabFocusIdx < 0 || !tabRows[tabFocusIdx]) return false;
+  const key = tabRows[tabFocusIdx].dataset.key;
+  fill(key);
+  closeTab();
+  return true;
+}
+
+// ════════════════════════════════════════════════
+//  HISTORY LINES
+// ════════════════════════════════════════════════
+function printLine(text, cls = 'dim', delay = 0) {
+  setTimeout(() => {
+    const el = document.createElement('div');
+    el.className = 'line ' + cls;
+    el.textContent = text;
+    linesEl.appendChild(el);
+    bot();
+  }, delay);
+}
+
+function printExec(cmd) {
+  const row = document.createElement('div');
+  row.className = 'exec-row';
+  row.innerHTML =
+    `<span class="p-u">user</span><span class="p-n">@</span>` +
+    `<span class="p-h">startpage</span><span class="p-n">:</span>` +
+    `<span class="p-p">~</span><span class="p-x">❯</span>` +
+    `<span class="p-c">${esc(cmd)}</span>`;
+  linesEl.appendChild(row);
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Boot ──
+const d = new Date().toLocaleDateString('en-GB',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+printLine(`startpage v2.1.0  ${d}`, 'dim',   0);
+printLine(`loading ${COMMANDS.size} commands ... ok`, 'ok', 80);
+printLine('search: duckduckgo  |  new tab: true', 'dim', 150);
+printLine('─'.repeat(48), 'muted', 220);
+
+// ════════════════════════════════════════════════
+//  AUTOCOMPLETE
+// ════════════════════════════════════════════════
+function getBest(val) {
+  if (!val) return '';
+  const lv = val.toLowerCase();
+  for (const [k] of COMMANDS) if (k.startsWith(lv) && k !== lv) return k;
+  for (const [k,c] of COMMANDS) if ((c.name||'').toLowerCase().startsWith(lv)) return k;
+  return '';
+}
+
+function updateGhost(val) {
+  const atEnd = cmdEl.selectionStart === val.length;
+  const lv = val.toLowerCase();
+  let keyMatch = '';
+  for (const [k] of COMMANDS) {
+    if (k.startsWith(lv) && k !== lv) { keyMatch = k; break; }
+  }
+  if (keyMatch && val && atEnd) {
+    ghostEl.textContent = keyMatch.slice(val.length);
+    _ghostMeasure.textContent = val;
+    ghostEl.style.left = _ghostMeasure.offsetWidth + 'px';
+  } else {
+    ghostEl.textContent = '';
+    ghostEl.style.left = '0';
+  }
+}
+
+// ── Chips ──
+function renderChips(val) {
+  chipRow.innerHTML = '';
+  if (!val) return;
+  const lv = val.toLowerCase();
+  const matches = [...COMMANDS.entries()].filter(([k,c]) =>
+    k.includes(lv) || (c.name||'').toLowerCase().includes(lv)
+  );
+  if (!matches.length) return;
+
+  const best = getBest(val);
+  for (const [key, cmd] of matches.slice(0, CONFIG.chipLimit)) {
+    const chip = document.createElement('span');
+    chip.className = 'chip' + (key === best ? ' best' : '');
+    const idx = key.toLowerCase().indexOf(lv);
+    if (idx >= 0) {
+      chip.appendChild(document.createTextNode(key.slice(0, idx)));
+      const m = document.createElement('span'); m.className = 'cm';
+      m.textContent = key.slice(idx, idx + lv.length);
+      chip.appendChild(m);
+      chip.appendChild(document.createTextNode(key.slice(idx + lv.length)));
+    } else { chip.textContent = key; }
+    chip.title = cmd.name || key;
+    chip.addEventListener('click', () => fill(key));
+    chipRow.appendChild(chip);
+  }
+  if (matches.length > CONFIG.chipLimit) {
+    const m = document.createElement('span');
+    m.className = 'chip';
+    m.textContent = `+${matches.length - CONFIG.chipLimit} (TAB)`;
+    chipRow.appendChild(m);
+  }
+}
+
+// ── TAB panel ──
+function openTab(filter) {
+  tabPanel.innerHTML = '';
+  tabRows = [];
+  tabFocusIdx = -1;
+
+  const lf = filter.toLowerCase();
+
+  const groups = new Map();
+  for (const [key, cmd] of COMMANDS) {
+    const top = key.split('/')[0];
+    if (!groups.has(top)) groups.set(top, []);
+    groups.get(top).push([key, cmd]);
+  }
+
+  let any = false;
+  for (const [top, entries] of groups) {
+    const vis = entries.filter(([k,c]) =>
+      !filter || k.toLowerCase().includes(lf) || (c.name||'').toLowerCase().includes(lf)
+    );
+    if (!vis.length) continue;
+    any = true;
+
+    const g = document.createElement('div'); g.className = 'tab-group';
+    const h = document.createElement('div'); h.className = 'tab-group-header';
+    h.textContent = `── ${top}`;
+    g.appendChild(h);
+
+    for (const [key, cmd] of vis) {
+      const row = document.createElement('div');
+      row.className = 'tab-row';
+      row.dataset.key = key;   // ← used by keyboard nav
+
+      const ks = document.createElement('span'); ks.className = 'tab-key';  ks.textContent = key;
+      const sp = document.createElement('span'); sp.className = 'tab-sep';  sp.textContent = '→';
+      const ns = document.createElement('span'); ns.className = 'tab-name'; ns.textContent = cmd.name||key;
+      const us = document.createElement('span'); us.className = 'tab-url';  us.textContent = cmd.url;
+      row.append(ks, sp, ns, us);
+      row.addEventListener('click', () => { fill(key); closeTab(); });
+
+      g.appendChild(row);
+      tabRows.push(row);
+    }
+    tabPanel.appendChild(g);
+  }
+
+  if (!any) { closeTab(); return; }
+  tabPanel.classList.add('open');
+  tabOpen = true;
+  bot();
+}
+
+function closeTab() {
+  tabPanel.classList.remove('open');
+  tabOpen = false;
+  tabRows = [];
+  tabFocusIdx = -1;
+}
+
+// ── Fill ──
+function fill(val) {
+  cmdEl.value = val;
+  updateGhost(val);
+  renderChips(val);
+  cmdEl.focus();
+  // move cursor to end
+  setTimeout(() => cmdEl.setSelectionRange(val.length, val.length), 0);
+  bot();
+}
+
+// Helper: set input value and refresh UI
+function setInput(val) {
+  cmdEl.value = val;
+  updateGhost(val);
+  renderChips(val);
+  if (tabOpen) openTab(val);
+  // move cursor to end
+  setTimeout(() => cmdEl.setSelectionRange(val.length, val.length), 0);
+}
+
+// ════════════════════════════════════════════════
+//  URL RESOLVE
+// ════════════════════════════════════════════════
+function hasProto(s) { return /^[a-zA-Z]+:\/\//i.test(s); }
+
+function isUrl(s) {
+  return (
+    /^(https?:\/\/)/i.test(s) ||
+    /^localhost(:\d+)?(\/\S*)?$/i.test(s) ||
+    /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/\S*)?$/.test(s) ||
+    /^[\w-]+(\.[\w-]+)+\.?(:\d+)?(\/\S*)?$/i.test(s)
+  );
+}
+
+function resolve(raw) {
+  const q = raw.trim();
+  if (!q) return null;
+
+  if (isUrl(q)) return hasProto(q) ? q : `https://${q}`;
+
+  const portMatch = q.match(/^0:(\d+)(\/.*)?$/);
+  if (portMatch) {
+    const port = portMatch[1];
+    const path = portMatch[2] || '';
+    return `http://localhost:${port}${path}`;
+  }
+
+  if (COMMANDS.has(q)) return COMMANDS.get(q).url;
+
+  const si = q.indexOf(' ');
+  if (si > 0) {
+    const sk = q.slice(0, si), sr = q.slice(si+1).trim();
+    if (COMMANDS.has(sk) && sr) {
+      const c = COMMANDS.get(sk);
+      if (c.searchTemplate) {
+        const t = new URL(c.searchTemplate, c.url);
+        return decodeURI(t.href).replace(/{}/g, encodeURIComponent(sr));
+      }
+      return `${new URL(c.url).origin}/${encodeURIComponent(sr)}`;
+    }
+  }
+
+  const li = q.indexOf('/');
+  if (li > 0) {
+    const pk = q.slice(0, li);
+    if (COMMANDS.has(pk)) return `${new URL(COMMANDS.get(pk).url).origin}/${q.slice(li+1)}`;
+  }
+
+  return CONFIG.defaultSearch.replace(/{}/g, encodeURIComponent(q));
+}
+
+// ════════════════════════════════════════════════
+//  TAB DOUBLE-TAP
+// ════════════════════════════════════════════════
+let lastTab = 0;
+
+function handleTab(e) {
+  e.preventDefault();
+  const now = Date.now(), val = cmdEl.value;
+  const dbl = (now - lastTab) < CONFIG.tabDoubleTapMs;
+  lastTab = now;
+
+  if (dbl) {
+    const best = getBest(val);
+    if (best) { fill(best); closeTab(); }
+  } else {
+    if (tabOpen) {
+      closeTab();
+    } else {
+      openTab(val);
+    }
+  }
+}
+
+// ════════════════════════════════════════════════
+//  CLEAR SCREEN
+// ════════════════════════════════════════════════
+function clearScreen() {
+  linesEl.innerHTML = '';
+  printLine('screen cleared', 'dim');
+}
+
+// ════════════════════════════════════════════════
+//  KEYDOWN HANDLER
+// ════════════════════════════════════════════════
+cmdEl.addEventListener('input', () => {
+  const val = cmdEl.value;
+  histIdx = -1;   // any typing resets history browsing
+  updateGhost(val);
+  renderChips(val);
+
+  if (tabOpen) {
+    const lv = val.toLowerCase();
+    const any = [...COMMANDS.keys()].some(k =>
+      !val || k.includes(lv) || (COMMANDS.get(k).name||'').toLowerCase().includes(lv)
+    );
+    if (!any) closeTab();
+    else openTab(val);
+  }
+});
+
+cmdEl.addEventListener('keydown', e => {
+  // ── Ctrl shortcuts ──────────────────────────
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'l' || e.key === 'L') {
+      e.preventDefault();
+      clearScreen();
+      return;
+    }
+    if (e.key === 'u' || e.key === 'U') {
+      e.preventDefault();
+      cmdEl.value = '';
+      ghostEl.textContent = '';
+      chipRow.innerHTML = '';
+      closeTab();
+      return;
+    }
+    return;
+  }
+
+  // ── TAB ─────────────────────────────────────
+  if (e.key === 'Tab') { handleTab(e); return; }
+
+  // ── Arrow keys ──────────────────────────────
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (tabOpen) tabNavUp();
+    else historyUp();
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (tabOpen) tabNavDown();
+    else historyDown();
+    return;
+  }
+
+  if (e.key === 'ArrowRight') {
+    const atEnd = cmdEl.selectionStart === cmdEl.value.length;
+    if (atEnd && ghostEl.textContent) {
+      const best = getBest(cmdEl.value);
+      if (best) { e.preventDefault(); fill(best); }
+    }
+    return;
+  }
+
+  if (e.key === 'Enter') {
+    if (tabOpen && tabAcceptFocused()) return;
+
+    const val = cmdEl.value.trim();
+    if (!val) return;
+
+    let effective = val;
+    if (!COMMANDS.has(val) && !isUrl(val) && val.indexOf(' ') === -1) {
+      const best = getBest(val);
+      if (best) effective = best;
+    }
+
+    historyPush(val);
+    printExec(val);
+
+    const cmd = COMMANDS.get(effective);
+
+    const url = resolve(effective);
+    if (url) window.open(url, CONFIG.newTab ? '_blank' : '_self', 'noopener noreferrer');
+
+    cmdEl.value = '';
+    ghostEl.textContent = '';
+    chipRow.innerHTML = '';
+    closeTab();
+    bot();
+    return;
+  }
+
+  // ── Escape ────────────────────────────────────
+  if (e.key === 'Escape') {
+    if (tabOpen) { closeTab(); return; }
+    cmdEl.value = '';
+    ghostEl.textContent = '';
+    chipRow.innerHTML = '';
+    histIdx = -1;
+    return;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (document.activeElement !== cmdEl &&
+      !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+    cmdEl.focus();
+  }
+});
+
+cmdEl.focus();
+setTimeout(bot, 300);
+</script>
