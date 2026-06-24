@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" role="img" aria-labelledby="centered-hex-eye-title">
+  <title id="centered-hex-eye-title">Startpage Search - Concentric Hex Lens</title>
+  
+  <rect width="512" height="512" rx="128" fill="#2E3440" />
+
+  <g transform="translate(256, 256) scale(1.65)">
+    
+    <polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50" fill="none" stroke="#88C0D0" stroke-width="12" stroke-linejoin="miter" />
+
+    <polygon points="0,-82 71,-41 71,41 0,82 -71,41 -71,-41" fill="#8FBCBB" opacity="0.15" />
+
+    <polygon points="0,-32 27.7,-16 27.7,16 0,32 -27.7,16 -27.7,-16" fill="#ECEFF4" />
+  </g>
+</svg>
