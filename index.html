@@ -460,6 +460,10 @@ function getBest(val) {
   const lv = val.toLowerCase();
   for (const [k] of COMMANDS) if (k.startsWith(lv) && k !== lv) return k;
   for (const [k,c] of COMMANDS) if ((c.name||'').toLowerCase().startsWith(lv)) return k;
+  for (const [k,c] of COMMANDS) {
+    const words = (c.name||'').toLowerCase().split(/[^a-z0-9]+/i).filter(Boolean);
+    if (words.some(w => w.startsWith(lv))) return k;
+  }
   return '';
 }
 
